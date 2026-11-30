@@ -22,9 +22,13 @@ def load_lab_pieces(path, sheet="Oct 7 Final", columns=None):
     if missing:
         raise KeyError(f"Columns not found in {path.name}: {missing}. Available: {list(df.columns)}")
     out = df.copy()
-    out.insert(0, "clip", df[cols["clip"]].astype(str).str.strip())
+    name = df[cols["clip"]].astype(str).str.strip()
+    parts = name.str.split("_")
+    # newer sheets name each piece "901_1_7" (clip 901_1, piece 7); older sheets name the clip only
+    has_piece = parts.str.len() == 3
+    out.insert(0, "clip", name.where(~has_piece, parts.str[0] + "_" + parts.str[1]))
     out.insert(1, "setting", out["clip"].str.split("_").str[0])
-    out.insert(2, "piece", df[cols["piece"]])
+    out.insert(2, "piece", pd.to_numeric(parts.str[2], errors="coerce").where(has_piece, df[cols["piece"]]))
     out.insert(3, "length_mm", pd.to_numeric(df[cols["length"]], errors="coerce"))
     out.insert(4, "diameter_mm", pd.to_numeric(df[cols["diameter"]], errors="coerce"))
     return out[out["clip"].ne("") & out["clip"].ne("nan")].reset_index(drop=True)
